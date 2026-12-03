@@ -159,6 +159,7 @@ try {
   // 3. create the add-on (--create) or add a version to the existing one
   let slug = c.slug
   let addon = null
+  let newVersionId = null
   try {
     addon = await call(c, "GET", `/addons/addon/${slug}/`)
   } catch (e) {
@@ -184,18 +185,21 @@ try {
       }
     })
     slug = addon.slug
+    newVersionId = addon.latest_unlisted_version?.id ?? addon.current_version?.id ?? null
     console.log("created add-on", addon.slug, addon.id, "status:", addon.status)
   } else {
     const version = await callWithThrottleWait(c, "POST", `/addons/addon/${slug}/versions/`, {
       json: { upload: upload.uuid }
     })
+    newVersionId = version.id
     console.log("new version", version.version, version.id)
   }
 
   // 4. attach source for review (the production bundle is minified)
   if (sourcePath && existsSync(sourcePath)) {
-    const current = await call(c, "GET", `/addons/addon/${slug}/?show_unlisted=true`)
-    const versionId = current.current_version?.id
+    // the version just uploaded, not current_version: that stays the previous
+    // public version until review approves this one
+    const versionId = newVersionId
     if (versionId) {
       const srcForm = new FormData()
       srcForm.append("source", new Blob([readFileSync(sourcePath)], { type: "application/zip" }), sourcePath.split("/").pop())

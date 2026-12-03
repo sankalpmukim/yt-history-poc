@@ -118,6 +118,7 @@ if (!processed.valid) {
 // 3. create the add-on (first submission) or add a version (existing)
 let slug = "yt-ledger"
 let addon
+let newVersionId = null
 try {
   addon = await call("GET", `/addons/addon/${slug}/`)
 } catch {
@@ -134,12 +135,14 @@ if (!addon) {
     }
   })
   slug = addon.slug
+  newVersionId = addon.latest_unlisted_version?.id ?? addon.current_version?.id ?? null
   console.log("created add-on", addon.slug, addon.id, "status:", addon.status)
 } else {
   slug = addon.slug
   const version = await callWithThrottleWait("POST", `/addons/addon/${slug}/versions/`, {
     json: { upload: upload.uuid }
   })
+  newVersionId = version.id
   console.log("new version", version.version, version.id)
 }
 
@@ -156,8 +159,9 @@ console.log("listing updated:", patched.slug, "status:", patched.status)
 
 // 5. attach source for review (the bundle is minified)
 if (sourcePath && existsSync(sourcePath)) {
-  const current = await call("GET", `/addons/addon/${slug}/?show_unlisted=true`)
-  const versionId = current.current_version?.id
+  // the version just uploaded, not current_version: that stays the previous
+  // public version until review approves this one
+  const versionId = newVersionId
   if (versionId) {
     const srcForm = new FormData()
     srcForm.append("source", new Blob([readFileSync(sourcePath)], { type: "application/zip" }), sourcePath.split("/").pop())
