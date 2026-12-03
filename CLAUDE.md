@@ -25,7 +25,7 @@ pnpm qa:seed        # regenerate fixtures/qa-seed.json and fixtures/qa-seed-live
 **Single unit test file:**
 
 ```sh
-rm -rf .test && pnpm exec esbuild core/merge.test.ts --bundle --platform=node --format=esm --outdir=.test && node --test .test/
+rm -rf .test && pnpm exec esbuild core/merge.test.ts --bundle --platform=node --format=esm --outdir=.test && node --test ".test/**/*.test.js"
 ```
 
 To filter by test name, add `--test-name-pattern "<name>"` to `node --test`.

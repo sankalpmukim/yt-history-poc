@@ -16,7 +16,7 @@
     "e2e": "pnpm exec playwright install chromium && pnpm build:all && playwright test",
     "e2e:headed": "pnpm exec playwright install chromium && pnpm build:all && HEADED=1 playwright test",
     "e2e:firefox": "pnpm build:firefox && playwright test --project=\"firefox*\"",
-    "test": "rm -rf .test && esbuild core/*.test.ts utils/*.test.ts --bundle --platform=node --format=esm --outdir=.test && node --test .test/"
+    "test": "rm -rf .test && esbuild core/*.test.ts utils/*.test.ts --bundle --platform=node --format=esm --outdir=.test && node --test \".test/**/*.test.js\""
   },
   "dependencies": {
     "plasmo": "0.90.5",
