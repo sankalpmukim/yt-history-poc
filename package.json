@@ -41,6 +41,9 @@
     "host_permissions": [
       "*://*.youtube.com/*"
     ],
+    "optional_host_permissions": [
+      "*://*/*"
+    ],
     "web_accessible_resources": [
       {
         "resources": [

@@ -7,10 +7,12 @@ import type { LedgerData } from "../lib/data"
 import { aggregateRange, type LedgerRow } from "../../core/aggregate"
 import { setVideoCategory, bulkAssign, ensureChannelRule } from "../../core/assign"
 import { ChromeKV } from "../../core/storage"
-import type { Category, Subcategory } from "../../core/types"
+import type { AiSuggestion, Category, Subcategory } from "../../core/types"
+import { validTargetIds } from "../../core/taxonomy"
 import { ledgerHref, useHashQuery, weekdayOf } from "../lib/router"
 import {
   CategoryChip,
+  SuggestedChip,
   TaxonomyPicker,
   RangeBar,
   RANGE_OPTIONS,
@@ -42,6 +44,15 @@ export function LedgerView({ data, reload }: { data: LedgerData; reload: () => P
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [bulkPicker, setBulkPicker] = useState(false)
   const catById = useMemo(() => new Map(data.categories.map((c) => [c.id, c] as const)), [data.categories])
+  // AI suggestions awaiting review: shown pencilled in, still uncategorized
+  const pendingSuggestion = useMemo(() => {
+    const valid = validTargetIds(data.categories, data.subcategories)
+    const m = new Map<string, AiSuggestion>()
+    for (const s of Object.values(data.aiSuggestions)) {
+      if (s.status === "pending" && s.targetId != null && valid.has(s.targetId)) m.set(s.videoId, s)
+    }
+    return m
+  }, [data.aiSuggestions, data.categories, data.subcategories])
 
   // Deep-link filters from the hash (charts and signal cards link here).
   const hashQuery = useHashQuery()
@@ -108,6 +119,9 @@ export function LedgerView({ data, reload }: { data: LedgerData; reload: () => P
     fromParam != null ||
     toParam != null
   const pickerVideo = pickerFor ? data.videos[pickerFor] : null
+  const pickerSuggestion = pickerVideo && pickerVideo.categoryOverride == null && pickerVideo.autoCategoryId == null
+    ? pendingSuggestion.get(pickerVideo.videoId) ?? null
+    : null
   const toggle = (id: string) => {
     const next = new Set(selected)
     if (next.has(id)) next.delete(id)
@@ -257,6 +271,7 @@ export function LedgerView({ data, reload }: { data: LedgerData; reload: () => P
                       row={r}
                       categories={data.categories}
                       subcategories={data.subcategories}
+                      suggestion={r.categoryId == null && r.targetId == null ? pendingSuggestion.get(r.video.videoId) ?? null : null}
                       checked={selected.has(r.video.videoId)}
                       onToggle={() => toggle(r.video.videoId)}
                       onPickCategory={() => setPickerFor(r.video.videoId)}
@@ -277,11 +292,16 @@ export function LedgerView({ data, reload }: { data: LedgerData; reload: () => P
 
       {pickerVideo ? (
         <TaxonomyPicker
-          title="Choose a category"
-          contextLine={<>{pickerVideo.title}<br />{pickerVideo.channel || "Unknown channel"}</>}
+          title={pickerSuggestion ? "Review the suggested category" : "Choose a category"}
+          contextLine={
+            <>
+              {pickerVideo.title}<br />{pickerVideo.channel || "Unknown channel"}
+              {pickerSuggestion?.reason ? <><br /><i>Model’s reason: {pickerSuggestion.reason}</i></> : null}
+            </>
+          }
           categories={data.categories}
           subcategories={data.subcategories}
-          current={pickerVideo.categoryOverride ?? pickerVideo.autoCategoryId}
+          current={pickerVideo.categoryOverride ?? pickerVideo.autoCategoryId ?? pickerSuggestion?.targetId ?? null}
           canClear={pickerVideo.categoryOverride != null}
           channel={pickerVideo.channel || undefined}
           channelRuleCategoryId={channelRuleTarget(data.rules, pickerVideo.channel)}
@@ -323,6 +343,7 @@ function LedgerRowView({
   row,
   categories,
   subcategories,
+  suggestion,
   checked,
   onToggle,
   onPickCategory
@@ -330,6 +351,8 @@ function LedgerRowView({
   row: LedgerRow
   categories: Category[]
   subcategories: Subcategory[]
+  /** pending AI suggestion for an uncategorized row */
+  suggestion: AiSuggestion | null
   checked: boolean
   onToggle: () => void
   onPickCategory: () => void
@@ -345,7 +368,11 @@ function LedgerRowView({
         <input type="checkbox" aria-label={`Select ${title}`} checked={checked} onChange={onToggle} />
       </td>
       <td className="col-cat">
-        <CategoryChip targetId={row.targetId} categories={categories} subcategories={subcategories} onClick={onPickCategory} />
+        {suggestion ? (
+          <SuggestedChip targetId={suggestion.targetId} categories={categories} subcategories={subcategories} onClick={onPickCategory} videoTitle={title} />
+        ) : (
+          <CategoryChip targetId={row.targetId} categories={categories} subcategories={subcategories} onClick={onPickCategory} />
+        )}
       </td>
       <td className="title-cell">
         <a href={v.url} target="_blank" rel="noreferrer" title={title}>{title}</a>

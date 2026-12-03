@@ -3,6 +3,7 @@
  *  - setVideoCategory: per-video override (null clears it)
  *  - bulkAssign: many videos at once
  *  - ensureChannelRule: the "always categorize CHANNEL as X" one-click rule
+ * A manual pick also settles any pending AI suggestion for the video.
  * Each mutation is followed by a rules pass so everything stays consistent.
  */
 
@@ -10,6 +11,7 @@ import type { Rule } from "./types"
 import { KEYS } from "./types"
 import { readRules, readVideos, KV } from "./storage"
 import { runRulesPass } from "./ledger"
+import { closeSuggestions } from "./suggestions"
 
 /** Set (or clear with null) the manual category override for one video. */
 export async function setVideoCategory(
@@ -23,6 +25,7 @@ export async function setVideoCategory(
   if (!video) return
   videos[videoId] = { ...video, categoryOverride: categoryId }
   await kv.set({ [KEYS.videos]: videos })
+  await closeSuggestions(kv, [videoId], categoryId, now)
   await runRulesPass(kv, now)
 }
 
@@ -44,6 +47,7 @@ export async function bulkAssign(
   }
   if (changed > 0) {
     await kv.set({ [KEYS.videos]: videos })
+    await closeSuggestions(kv, videoIds, categoryId, now)
     await runRulesPass(kv, now)
   }
   return changed

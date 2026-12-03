@@ -176,8 +176,10 @@ h3 { font: 600 18px/1.3 var(--serif); margin: 0; color: var(--ink); }
 .btn-icon { min-width: 32px; padding-inline: 4px; font-size: 14px; }
 .btn[disabled], .btn[disabled]:hover { background: transparent; border-color: var(--rule); color: var(--disabled); cursor: not-allowed; text-decoration: none; }
 .btn-quiet[disabled], .btn-link[disabled] { border-color: transparent; }
+/* a disabled main action keeps its weight, so the form still shows where it leads */
+.btn-primary[disabled], .btn-primary[disabled]:hover { background: var(--paper-sunken); border-color: var(--rule-strong); color: var(--pencil); }
 
-input[type="text"], input[type="number"], input:not([type]), select, textarea {
+input[type="text"], input[type="number"], input[type="password"], input:not([type]), select, textarea {
   min-height: 32px; padding: 6px 12px;
   background: var(--paper-raised); color: var(--ink);
   border: 1px solid var(--rule-strong); border-radius: var(--radius);
@@ -220,6 +222,15 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 2px; }
 .chip:hover { border-color: var(--rule-strong); background: var(--paper-raised); }
 .chip.none { border-style: dashed; border-color: var(--rule-strong); color: var(--pencil); }
 .chip-text { overflow: hidden; text-overflow: ellipsis; }
+/* an AI suggestion: pencilled in, not yet inked */
+/* an AI suggestion: pencilled in, not yet inked. Solid hairline, so it can't be
+   mistaken for the dashed blank of "Uncategorized" */
+.chip.suggested { border-color: var(--rule); color: var(--pencil); font-style: italic; font-weight: 400; }
+.chip.suggested:hover { color: var(--ink); }
+.chip.suggested.static { cursor: default; }
+.chip.suggested.static:hover { background: transparent; border-color: var(--rule); color: var(--pencil); }
+.chip-note { font-style: normal; font-weight: 400; }
+.swatch-hollow { background: transparent; border: 2px solid; width: 10px; height: 10px; flex-basis: 10px; }
 .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
 
 /* ---------- the money column ---------- */
@@ -555,6 +566,60 @@ table.ledger tfoot .amount { font-weight: 600; }
 .setup h2 { font: 600 30px/1.2 var(--serif); margin-bottom: 16px; outline: none; }
 .setup p { max-width: 36em; line-height: 1.6; }
 .setup-points { margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; }
+/* AI suggestions: review queue and settings */
+.review-tools { display: grid; gap: 8px; margin: 0 0 32px; }
+.review-run { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.review-tools .status, .review-tools .section-note { margin: 0; }
+.review-progress { color: var(--pencil); font-size: 14px; }
+.review-progress strong { color: var(--ink); font-family: var(--serif); font-weight: 600; font-size: 16px; font-variant-numeric: lining-nums tabular-nums; }
+table.ledger.review-table .col-cat { width: 264px; }
+/* keep the ledger's category column straight: long chips truncate instead */
+table.ledger:not(.review-table) td.col-cat .chip { max-width: 212px; }
+table.ledger.review-table .col-cat .chip { max-width: 100%; }
+.review-conf { color: var(--pencil); font-size: 12px; margin-top: 4px; }
+table.ledger.review-table .col-actions { width: 1%; white-space: nowrap; text-align: right; padding-right: 0; }
+table.ledger.review-table .col-actions .btn + .btn { margin-left: 4px; }
+.review-slot { visibility: hidden; }
+.review-reason { color: var(--pencil); font-size: 12px; margin-top: 4px; font-style: italic; }
+.review-tally { color: var(--pencil); font-size: 12px; margin: 16px 0 0; }
+.review-empty:focus, #review-queue-title:focus, h1:focus { outline: none; }
+.section-note a, .ai-note a, .ai-guide a, .field-hint a, .empty a:not(.btn) { text-decoration: underline; text-underline-offset: 2px; }
+.ai-form { display: grid; gap: 24px; max-width: 640px; }
+.ai-form .field input, .ai-form .field select { width: 100%; }
+.ai-form .field-row > .field { flex: 1 1 200px; }
+.ai-form .ai-hint { margin-top: -16px; }
+.ai-model-row { display: flex; gap: 8px; align-items: flex-end; }
+.ai-model-row .field { flex: 1 1 auto; }
+.ai-note { color: var(--pencil); font-size: 12px; margin: 0; max-width: 40em; }
+.ai-note.warn { color: var(--amber); }
+.section-note + .section-note { margin-top: 8px; }
+.section-note strong, .ai-guide li > strong { font-weight: 500; color: var(--ink); }
+.field-hint-line { display: block; }
+.ai-form .status:empty { display: none; }
+.ai-problem { color: var(--amber); font-size: 14px; margin: -12px 0 0; }
+.ai-problem + .ai-problem { margin-top: -20px; }
+.ai-form .status { margin-top: -12px; }
+/* the guides read as ledger rows: a hairline above, a pencil +/− */
+.ai-guide { margin-top: 48px; max-width: 44em; border-top: 1px solid var(--rule); padding: 12px 0; }
+.ai-guide + .ai-guide { margin-top: 0; }
+.ai-guide:last-child { border-bottom: 1px solid var(--rule); }
+.ai-guide summary { cursor: pointer; font: 500 14px/1.5 var(--sans); color: var(--ink); list-style: none; display: flex; gap: 8px; align-items: baseline; }
+.ai-guide summary::-webkit-details-marker { display: none; }
+.ai-guide summary::before { content: "+"; color: var(--pencil); width: 12px; flex: 0 0 12px; font-weight: 400; }
+.ai-guide[open] summary::before { content: "−"; }
+.ai-guide[open] { padding-bottom: 24px; }
+.ai-guide ol { padding-left: 20px; margin: 12px 0 0; display: grid; gap: 16px; }
+.ai-guide p { margin: 12px 0 0; color: var(--pencil); }
+.ai-guide p.ai-guide-os { margin: 12px 0 0; font-size: 12px; }
+.ai-guide-h { font: 600 14px/1.4 var(--sans); color: var(--ink); margin: 24px 0 0; }
+.ai-guide + .ai-guide { margin-top: 16px; }
+.ai-guide pre { margin: 4px 0 0; padding: 8px 0; max-width: 100%; box-sizing: border-box; background: transparent; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-radius: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+.ai-guide table { border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.ai-guide th, .ai-guide td { text-align: left; padding: 4px 16px 4px 0; border-top: 1px solid var(--rule); vertical-align: top; }
+.ai-guide .num { text-align: right; }
+.ai-guide td.num { font-family: var(--serif); font-variant-numeric: lining-nums tabular-nums; font-size: 14px; }
+.ai-guide th { color: var(--pencil); font-weight: 500; border-top: 0; }
+
 .setup-points li { max-width: 36em; }
 .setup-points strong { display: block; font-weight: 600; }
 
@@ -591,7 +656,18 @@ table.ledger tfoot .amount { font-weight: 600; }
   table.ledger th.money, table.ledger td.money { width: 72px; padding-left: 8px; }
   table.ledger .title-cell { min-width: 140px; }
   table.ledger .col-cat { width: 120px; }
-  .chip { max-width: 120px; }
+  .chip, table.ledger:not(.review-table) td.col-cat .chip { max-width: 120px; }
+  /* review rows stack: chip, video, actions */
+  table.ledger.review-table, table.ledger.review-table tbody { display: block; width: 100%; }
+  table.ledger.review-table thead { display: none; }
+  table.ledger.review-table tr.review-row { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  table.ledger.review-table tr.review-row > td { display: block; width: auto; max-width: none; padding: 0; border: 0; }
+  table.ledger.review-table tr.review-row > td.col-check { grid-row: 1 / span 3; padding-top: 4px; }
+  table.ledger.review-table tr.review-row > td.col-cat, table.ledger.review-table tr.review-row > td.title-cell, table.ledger.review-table tr.review-row > td.col-actions { grid-column: 2; min-width: 0; }
+  table.ledger.review-table .col-cat .chip { max-width: 100%; }
+  table.ledger.review-table td.col-actions { text-align: left; padding-top: 4px; white-space: normal; }
+  table.ledger.review-table .review-slot { display: none; }
+  table.ledger.review-table .review-slot + .btn { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 `

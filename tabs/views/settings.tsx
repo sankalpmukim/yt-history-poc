@@ -11,6 +11,8 @@ import { KEYS, eventsKey, isEventsKey } from "../../core/types"
 import { APP_VERSION } from "../../core/version"
 import { plural, relativeTime } from "../lib/ui"
 import { DEFAULT_SUBCATEGORIES } from "../../core/defaults"
+import { destinationOf } from "../../core/ai"
+import { AiSettings } from "./ai-settings"
 
 const LOOKBACKS = [7, 14, 30, 60, 90]
 
@@ -145,7 +147,12 @@ export function SettingsView({ data, reload }: { data: LedgerData; reload: () =>
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <p className="lede">Everything YT Ledger knows is stored in this browser profile. Nothing is sent anywhere.</p>
+      <p className="lede">
+        Everything YT Ledger knows is stored in this browser profile.{" "}
+        {data.aiConfig.enabled && !destinationOf(data.aiConfig).local
+          ? `Only AI suggestions send anything out: video details go to ${destinationOf(data.aiConfig).name}, which you chose.`
+          : "Nothing is sent anywhere."}
+      </p>
 
       <section className="card" aria-labelledby="sync-title">
         <div className="section-head">
@@ -208,6 +215,8 @@ export function SettingsView({ data, reload }: { data: LedgerData; reload: () =>
           Budgets and what happens on YouTube are set on the <a href="#/budgets">Budgets</a> page.
         </p>
       </section>
+
+      <AiSettings data={data} reload={reload} />
 
       <section className="card" aria-labelledby="backup-title">
         <div className="section-head">

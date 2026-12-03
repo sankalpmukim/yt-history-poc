@@ -66,3 +66,25 @@ export function guessIsShortFromDuration(durationSec: number | null): boolean | 
   if (durationSec <= 180) return null
   return false
 }
+
+/**
+ * The description from a watch page (videoDetails.shortDescription), with
+ * links removed and whitespace collapsed. Only used as extra context for AI
+ * suggestions; never stored.
+ */
+export function extractDescription(html: string, maxChars = 400): string | null {
+  const m = /"shortDescription":"((?:[^"\\]|\\.)*)"/.exec(html)
+  if (!m) return null
+  let text: string
+  try {
+    text = JSON.parse(`"${m[1]}"`)
+  } catch {
+    return null
+  }
+  text = text
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+  if (!text) return null
+  return text.length > maxChars ? text.slice(0, maxChars - 1).trimEnd() + "…" : text
+}

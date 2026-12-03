@@ -4,12 +4,14 @@
  * chrome.storage is directly available.
  */
 
-import type { Category, MetaState, Rule, Subcategory, VideoRecord, WatchEvent } from "../../core/types"
+import type { AiConfig, AiRunState, AiSuggestion, Category, MetaState, Rule, Subcategory, VideoRecord, WatchEvent } from "../../core/types"
 import { KEYS, isEventsKey } from "../../core/types"
 import type { Settings } from "../../core/types"
 import { defaultSettings } from "../../core/defaults"
 import type { BudgetStatus } from "../../core/budget"
 import { deriveCategoryScores, normalizeCategoryLadder } from "../../core/taxonomy"
+import { normalizeAiConfig } from "../../core/ai"
+import { emptyAiState } from "../../core/suggestions"
 
 export interface LedgerData {
   meta: MetaState | null
@@ -19,6 +21,10 @@ export interface LedgerData {
   videos: Record<string, VideoRecord>
   events: WatchEvent[]
   budgetStatus: BudgetStatus | null
+  aiConfig: AiConfig
+  /** videoId -> suggestion (pending or reviewed) */
+  aiSuggestions: Record<string, AiSuggestion>
+  aiState: AiRunState
 }
 
 export async function loadLedgerData(): Promise<LedgerData> {
@@ -47,7 +53,10 @@ export async function loadLedgerData(): Promise<LedgerData> {
     (a, b) => b.watchedOn.localeCompare(a.watchedOn) || b.lastSeenAt.localeCompare(a.lastSeenAt)
   )
   const budgetStatus = (all[KEYS.budgetStatus] as BudgetStatus) ?? null
-  return { meta, categories, subcategories, rules, videos, events, budgetStatus }
+  const aiConfig = normalizeAiConfig(all[KEYS.aiConfig])
+  const aiSuggestions = (all[KEYS.aiSuggestions] as Record<string, AiSuggestion>) ?? {}
+  const aiState = { ...emptyAiState(), ...((all[KEYS.aiState] as AiRunState) ?? {}) }
+  return { meta, categories, subcategories, rules, videos, events, budgetStatus, aiConfig, aiSuggestions, aiState }
 }
 
 export function settingsOf(data: LedgerData): Settings {
@@ -87,4 +96,8 @@ export async function writeRules(rules: Rule[]): Promise<void> {
 
 export async function writeSubcategories(subcategories: Subcategory[]): Promise<void> {
   await chrome.storage.local.set({ [KEYS.subcategories]: subcategories })
+}
+
+export async function writeAiConfig(config: AiConfig): Promise<void> {
+  await chrome.storage.local.set({ [KEYS.aiConfig]: { ...config, updatedAt: new Date().toISOString() } })
 }

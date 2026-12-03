@@ -87,6 +87,58 @@ export function CategoryChip({
   )
 }
 
+/**
+ * A category the user's AI model pencilled in: dashed and in pencil, like an
+ * entry not yet inked. It counts for nothing until the user reviews it.
+ */
+export function SuggestedChip({
+  targetId,
+  categories,
+  subcategories,
+  onClick,
+  videoTitle,
+  title = "Suggested by your AI model and waiting for your review"
+}: {
+  targetId: string | null
+  categories: Category[]
+  subcategories: Subcategory[]
+  /** without a click handler the chip is plain text (the row has its own buttons) */
+  onClick?: () => void
+  /** names the video in the button's accessible name */
+  videoTitle?: string
+  title?: string
+}) {
+  const chip = chipLabelForTarget(targetId, categories, subcategories)
+  const visible = chip ? `Suggested: ${chip.text}` : "No good fit"
+  const body = (
+    <>
+      {chip ? <span className="swatch swatch-hollow" style={{ borderColor: chip.color }} aria-hidden="true" /> : null}
+      <span className="chip-text">
+        <span className="chip-note">{chip ? "Suggested:" : "No good fit"}</span>
+        {chip ? <> {chip.text}</> : null}
+      </span>
+    </>
+  )
+  if (!onClick) return <span className="chip suggested static" title={visible}>{body}</span>
+  return (
+    <button
+      type="button"
+      className="chip suggested"
+      onClick={onClick}
+      title={`${visible}. ${title}`}
+      aria-label={videoTitle ? `${visible}, review category for ${videoTitle}` : undefined}
+    >
+      {body}
+    </button>
+  )
+}
+
+export const CONFIDENCE_LABEL: Record<"high" | "medium" | "low", string> = {
+  high: "Confident",
+  medium: "Fairly sure",
+  low: "Unsure"
+}
+
 const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 /**

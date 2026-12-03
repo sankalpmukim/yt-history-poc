@@ -131,17 +131,29 @@ test("Background messaging, permissions, fonts and every dashboard view work", a
       youtubeAccess: await chrome.permissions.contains({ origins: ["*://*.youtube.com/*"] }),
       mainWorld: registered.some((s) => s.id === "yt-ledger-main" && s.world === "MAIN"),
       refresh: await chrome.runtime.sendMessage({ type: "yl.refreshBudget" }),
-      initialized: Boolean((await chrome.storage.local.get("yl.v2.meta"))["yl.v2.meta"])
+      initialized: Boolean((await chrome.storage.local.get("yl.v2.meta"))["yl.v2.meta"]),
+      // AI suggestions are opt-in: off by default, no model server access yet
+      ai: await chrome.runtime.sendMessage({ type: "yl.aiSuggest" }),
+      modelServerAccess: await chrome.permissions.contains({ origins: ["http://localhost/*"] }),
+      optionalHosts: chrome.runtime.getManifest().optional_host_permissions
     }
   })
-  expect(runtime).toEqual({ youtubeAccess: true, mainWorld: true, refresh: { ok: true }, initialized: true })
+  expect(runtime).toEqual({
+    youtubeAccess: true,
+    mainWorld: true,
+    refresh: { ok: true },
+    initialized: true,
+    ai: { ok: false, message: "AI suggestions are turned off." },
+    modelServerAccess: false,
+    optionalHosts: ["*://*/*"]
+  })
 
   // first run lands on the wizard
   await waitForExtension(ledger.evaluate, () => document.querySelector("h1")?.textContent === "YT Ledger setup")
 
   await ledger.seed()
   const views: Array<[string, string]> = [
-    ["overview", "Overview"], ["ledger", "Ledger"], ["rules", "Rules"], ["categories", "Categories"],
+    ["overview", "Overview"], ["ledger", "Ledger"], ["review", "Review"], ["rules", "Rules"], ["categories", "Categories"],
     ["insights", "Insights"], ["budgets", "Budgets"], ["settings", "Settings"]
   ]
   for (const [route, heading] of views) {

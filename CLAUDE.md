@@ -100,6 +100,22 @@ This serves the prod build with a mocked `chrome.storage` seeded from `fixtures/
 
 **Insights come from one engine.** `core/signals.ts` derives every behavioral signal (period-over-period compare, heavy days vs personal norm, value mix by ladder thirds, completion/abandonment, duplicate overrides, channel concentration, rewatches, weekly averages for budget suggestions, setup hygiene). It is pure and unit-tested; views and any future consumers (overlays, exports) should read it rather than recomputing. `computeSignals` returns ranked, human-readable cards; the individual functions return raw numbers for screens that want their own layout. `ladderThirds` defines "high/low value" by ladder *position* over live categories — not the legacy 0–5 `valueScore`, which archived rows at the ladder bottom distort.
 
+**AI suggestions (opt-in).** The user brings a model. Each preset in `core/ai.ts` has a `kind`:
+- `decision` models (Cloudflare Clef, the default; Laya, local; Typesafe Jev) all speak Jev's System One API. `core/decision.ts` asks one request per video:
+  - a `choice` question over top-level categories, one per category with subcategories (a "None of these" option maps back to the parent), and a `noul` "fits at all" question
+  - confidence comes from the real probabilities, and the reason is the odds in words
+  - Clef runs on Workers AI REST (`/accounts/{accountId}/ai/run/@cf/cloudflare/{model}`, response wrapped in `result`); Jev and Laya use `POST {base}/systemone`
+  - Laya's `noul` is unreliable, so a low "fits" only means no fit when the top pick is also unsure
+- `language` models: local (Ollama, LM Studio) or cloud with the user's own key (OpenAI, Anthropic, Gemini, OpenRouter, any OpenAI-compatible server). They take a batched prompt.
+- `core/ai.ts` (language models and shared plumbing) is pure, with an injected `Fetcher`. It holds the provider presets, prompt and JSON schema, tolerant reply parsing, one request builder per wire protocol (`openai`, `anthropic`, `gemini`, `ollama`), and `destinationOf` for privacy copy. Videos and targets go to the model as short codes (`v1…`, `c1…`).
+- `core/suggestions.ts` holds runs and the review state. A suggestion is a **pencilled-in middle state**: `yl.v2.aiSuggestions[videoId]` with status `pending | accepted | changed | dismissed`.
+  - It never sets `autoCategoryId` or `categoryOverride`, so totals, budgets and overlays ignore it.
+  - Approving writes a manual `categoryOverride`. Any manual pick (`core/assign.ts`) closes a pending suggestion.
+- `background.ts` runs suggestions after each sync merge (if `autoSuggest` is on) and on `yl.aiSuggest`.
+- Host access to the model server is an optional permission (`optional_host_permissions: ["*://*/*"]`). `tabs/lib/aiclient.ts` requests it synchronously inside the click handler.
+- `yl.v2.aiConfig` holds the API key. It is never exported. Ollama needs `OLLAMA_ORIGINS` to accept extension origins; see `docs/local-models.md`.
+- UI: `tabs/views/review.tsx` (the Review page), `tabs/views/ai-settings.tsx`, and `SuggestedChip` in `ui.tsx`. The chip is italic pencil with a solid hairline and a hollow ring; dashed stays reserved for "Uncategorized".
+
 **Where code lives.**
 - `core/` is pure, unit-tested logic: merge, rules, aggregate, budget, insights, signals, retention, exports, taxonomy. Keep it free of `chrome.*` except through `KV`.
 - `tabs/dashboard.tsx` is a hash-routed shell (`#/overview`, `#/ledger`, …). First run forces `#/onboarding` until `settings.onboardedAt` is set.

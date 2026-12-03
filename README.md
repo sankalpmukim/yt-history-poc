@@ -27,6 +27,11 @@ YT Ledger is a browser extension for Chrome and other Chromium browsers, and for
   - **Gentle:** over-budget videos get an outline and an "over budget" chip, plus a dismissible banner on the watch page.
   - **Strict:** over-budget thumbnails and titles are hidden behind a placeholder (click to reveal), and watch pages show an interstitial with a "Watch anyway" option.
   Uncategorized videos are never blocked.
+- **AI suggestions (optional, off by default).** Connect a model you choose and it suggests a category for each uncategorized video from its title, channel, length and, optionally, description.
+  - **Decision models**, built for picking from a list: [Cloudflare Clef](https://blog.cloudflare.com/clef-decision-models/) on Workers AI (billed to your Cloudflare account), [Laya](https://laya.convaiinnovations.com/) on your own computer, or [Typesafe Jev](https://docs.typesafe.ai/introduction). They return a probability for each of your categories in well under a second per video.
+  - **Language models**: [Ollama](https://ollama.com) or LM Studio on your own computer, or your own key for OpenAI, Anthropic (Claude), Google (Gemini), OpenRouter or any OpenAI-compatible server.
+
+  Suggestions are only pencilled in: they wait on the **Review** page and count as uncategorized until you approve, change or dismiss them. See [docs/local-models.md](docs/local-models.md) to choose and set up a model.
 - **Background sync.** Any YouTube visit triggers a sync (at most every couple of minutes) with a 14-day lookback. A manual **Sync now** lets you choose a shorter or longer lookback.
 - **Retention.** History is kept for one year by default; configurable.
 - **Export and import.** CSV export, JSON backup and restore (file or pasted JSON), and a full data wipe.
@@ -35,10 +40,11 @@ YT Ledger is a browser extension for Chrome and other Chromium browsers, and for
 
 ## Privacy
 
-YT Ledger has no server, account, analytics or telemetry. Your data never leaves your browser.
+YT Ledger has no server, account, analytics or telemetry. Your data never leaves your browser unless you turn on AI suggestions.
 
 - All data lives in `chrome.storage.local` on your machine.
-- The only network requests go to `youtube.com`, as your own signed-in session, to read your history page and to look up missing video durations from public watch pages.
+- Without AI suggestions, the only network requests go to `youtube.com`, as your own signed-in session, to read your history page and to look up missing video durations from public watch pages.
+- **AI suggestions are opt-in.** When you turn them on, YT Ledger sends your category names, a few titles you already filed, and each uncategorized video's title, channel, length and (if you allow it) description to the model server you chose. With a local model (Laya, Ollama, LM Studio) that is your own computer. With a cloud provider (Cloudflare, Typesafe, OpenAI, Anthropic, Google, OpenRouter) it goes to that provider under your account and its terms. Watch dates, times and budgets are never sent. Your API key stays in this browser profile and is never included in backups.
 
 Permissions requested in the manifest:
 
@@ -48,6 +54,7 @@ Permissions requested in the manifest:
 | `unlimitedStorage` | A year of watch history can exceed the default local storage quota. |
 | `scripting` | Register the page-context script that reads YouTube's own history data. |
 | Host access: `*://*.youtube.com/*` | Read your watch history, look up video durations, and show budget overlays. |
+| Optional host access: `*://*/*` | Requested only for the one model server you set up for AI suggestions (for example `http://localhost/*`), when you click **Load models**, **Test connection** or **Turn on AI suggestions**. Never requested otherwise. |
 
 Both browsers let you switch off an extension's access to a site after installing it. If YouTube access is off, nothing syncs and no overlays appear, so the dashboard shows an **Allow YouTube access** button. On Firefox the add-on also declares that it collects no data.
 
@@ -126,7 +133,8 @@ YouTube has no public API for watch history, so YT Ledger reads it the same way 
 2. A page-context script reads the history page's own server-rendered data (`ytInitialData`), plus its continuation pages, within your signed-in session. It collects day-grouped entries going back over the lookback window.
 3. The service worker merges the entries into the local ledger and counts rewatches as separate watch events. It then applies your rules and fills in missing durations from public watch pages.
 4. Watch time is *estimated*: video duration × watched progress (from YouTube's progress bar) × number of watch events. YouTube only exposes day-level history, so times within a day are approximate.
-5. The budget guard compares this week's time per category against your budgets and decorates matching YouTube items in Gentle or Strict mode.
+5. If AI suggestions are on, the service worker then sends new uncategorized videos to your model in small batches and stores each answer as a pending suggestion. Approving one sets it as your manual category; until then it changes no totals, budgets or overlays.
+6. The budget guard compares this week's time per category against your budgets and decorates matching YouTube items in Gentle or Strict mode.
 
 ## Limitations
 

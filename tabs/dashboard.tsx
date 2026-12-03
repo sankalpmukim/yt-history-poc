@@ -14,6 +14,9 @@ import { SettingsView } from "./views/settings"
 import { InsightsView } from "./views/insights"
 import { OnboardingView } from "./views/onboarding"
 import { BudgetsView } from "./views/budgets"
+import { ReviewView } from "./views/review"
+import { reviewQueue } from "../core/suggestions"
+import { validTargetIds } from "../core/taxonomy"
 import { uncategorizedVideos } from "../core/aggregate"
 import { relativeTime } from "./lib/ui"
 import { YouTubeAccessNotice } from "./lib/access"
@@ -27,6 +30,7 @@ interface RouteDef {
 const ROUTES: RouteDef[] = [
   { id: "overview", label: "Overview", el: (p) => <OverviewView {...p} /> },
   { id: "ledger", label: "Ledger", el: (p) => <LedgerView {...p} /> },
+  { id: "review", label: "Review", el: (p) => <ReviewView {...p} /> },
   { id: "rules", label: "Rules", el: (p) => <RulesView {...p} /> },
   { id: "categories", label: "Categories", el: (p) => <CategoriesView {...p} /> },
   { id: "insights", label: "Insights", el: (p) => <InsightsView {...p} /> },
@@ -77,6 +81,14 @@ export default function Dashboard() {
     [data]
   )
 
+  const reviewCount = useMemo(
+    () =>
+      data
+        ? reviewQueue({ suggestions: data.aiSuggestions, videos: data.videos, validTargets: validTargetIds(data.categories, data.subcategories) }).length
+        : 0,
+    [data]
+  )
+
   if (data == null) {
     return (
       <>
@@ -105,6 +117,7 @@ export default function Dashboard() {
   const status = data.meta?.lastSyncStatus ?? ""
   const counts: Record<string, { text: string; label: string; over?: boolean } | undefined> = {
     ledger: uncategorizedCount > 0 ? { text: String(uncategorizedCount), label: `${uncategorizedCount} without a category` } : undefined,
+    review: reviewCount > 0 ? { text: String(reviewCount), label: `${reviewCount} AI ${reviewCount === 1 ? "suggestion" : "suggestions"} to review` } : undefined,
     budgets: overCount > 0 ? { text: `${overCount} over`, label: `${overCount} over budget`, over: true } : undefined
   }
 

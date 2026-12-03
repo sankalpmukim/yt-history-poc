@@ -10,6 +10,9 @@
  *    closed — one at a time, throttled (manual force bypasses the throttle)
  *  - the duration resolver backfills missing durations from public watch
  *    pages (throttled queue, ≤3 attempts per video)
+ *  - AI suggestions (opt-in): after a sync, or on request from the dashboard,
+ *    ask the user's own model to suggest categories for uncategorized videos;
+ *    results wait in a review queue and never categorize anything by themselves
  *  - lifecycle: defaults init, one-time v1→v2 migration, retention prune,
  *    leftover hidden-tab cleanup
  *
@@ -26,6 +29,9 @@ import { resolveDurations } from "./core/resolve"
 import { computeBudgetStatus } from "./core/budget"
 import { KEYS, isEventsKey } from "./core/types"
 import type { MetaState } from "./core/types"
+import { normalizeAiConfig, type Fetcher } from "./core/ai"
+import { runSuggestions, readAiState } from "./core/suggestions"
+import { extractDescription } from "./core/duration"
 
 const kv: KV = chromeKV()
 
@@ -262,6 +268,67 @@ async function runDurationResolver(): Promise<void> {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* AI category suggestions (opt-in, bring your own model)              */
+/* ------------------------------------------------------------------ */
+
+let aiBusy = false
+
+const aiFetch: Fetcher = (url, init) => fetch(url, init)
+
+/** Description lookup for the prompt; read from the watch page, never stored. */
+async function fetchDescription(videoId: string): Promise<string | null> {
+  const html = await fetchWatchPage(videoId)
+  return html ? extractDescription(html) : null
+}
+
+/**
+ * One suggestion run at a time. Model calls can outlast the ~30s idle limit
+ * of both Chrome's service worker and Firefox's event page, so an extension
+ * API call every 20s keeps the background alive while a run is in flight.
+ */
+async function runAiSuggestions(trigger: "sync" | "manual", videoIds?: string[]): Promise<{ ok: boolean; message: string }> {
+  if (aiBusy) return { ok: false, message: "Suggestions are already being made. They’ll appear here as they arrive." }
+  const config = normalizeAiConfig(await kv.get(KEYS.aiConfig))
+  if (!config.enabled) return { ok: false, message: "AI suggestions are turned off." }
+  if (trigger === "sync" && !config.autoSuggest) return { ok: true, message: "automatic suggestions are off" }
+  aiBusy = true
+  const keepAlive = setInterval(() => {
+    try {
+      void chrome.runtime.getPlatformInfo()
+    } catch {}
+  }, 20_000)
+  try {
+    const result = await runSuggestions(kv, {
+      config,
+      fetcher: aiFetch,
+      now: () => new Date(),
+      trigger,
+      videoIds,
+      fetchDescription
+    })
+    ping("ai-suggest", `${trigger}: ${result.message}`)
+    return { ok: result.ok, message: result.message }
+  } catch (e: any) {
+    console.error("[yt-ledger] AI suggestions failed:", e)
+    return { ok: false, message: `Suggestions failed: ${e?.message ?? String(e)}` }
+  } finally {
+    clearInterval(keepAlive)
+    aiBusy = false
+  }
+}
+
+/** A run interrupted by a background restart would otherwise look stuck. */
+async function clearStaleAiRun(): Promise<void> {
+  try {
+    const state = await readAiState(kv)
+    if (state.running && !aiBusy) {
+      await kv.set({ [KEYS.aiState]: { ...state, running: false, lastMessage: state.lastMessage || "The last run was interrupted. Ask again to finish it." } })
+    }
+  } catch {}
+}
+
 /* ------------------------------------------------------------------ */
 /* budget status snapshot (M7)                                         */
 /* ------------------------------------------------------------------ */
@@ -351,6 +418,14 @@ chrome.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
     return false
   }
 
+  if (msg?.type === "yl.aiSuggest") {
+    ;(async () => {
+      const ids = Array.isArray(msg.videoIds) ? msg.videoIds.filter((x: unknown) => typeof x === "string") : undefined
+      sendResponse(await runAiSuggestions("manual", ids))
+    })()
+    return true
+  }
+
   if (msg?.type === "yl.manualSync") {
     ;(async () => {
       const fallback = await defaultFetchWindowDays()
@@ -382,6 +457,8 @@ chrome.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
         syncBusy = false
         // durations for newly-seen videos (bounded, best-effort)
         void runDurationResolver()
+        // opt-in: suggestions for whatever is still uncategorized
+        void runAiSuggestions("sync")
       }
     })()
     return true // async sendResponse
@@ -399,6 +476,7 @@ async function onLifecycle(event: string): Promise<void> {
     console.info(`[yt-ledger] service worker v${APP_VERSION} lifecycle: ${event}`)
     await ensureInitialized(kv, new Date())
     await cleanupSyncState()
+    await clearStaleAiRun()
     const pruned = await pruneNow(kv, new Date())
     await refreshDevRelay()
     ping("sw-lifecycle", `${event} pruned=${pruned.removedEvents}`)
